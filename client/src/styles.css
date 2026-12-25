@@ -304,3 +304,8 @@ th{color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.0
 @media(prefers-reduced-motion:reduce){
   *{animation:none!important;transition:none!important;scroll-behavior:auto!important}
 }
+
+.alert-toggle{display:inline-flex;gap:5px;align-items:center;background:#fff;border:1px solid var(--line-dark);
+  color:var(--muted);border-radius:99px;padding:4px 11px;font-size:.8rem;font-weight:700}
+.alert-toggle:hover{border-color:var(--green);color:var(--green-dark)}
+.alert-toggle.on{background:#e2f6ea;border-color:#7ed3a6;color:#065f46}

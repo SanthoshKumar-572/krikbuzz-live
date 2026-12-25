@@ -32,6 +32,7 @@ const PATHS = {
   bat: <><path d="M14.5 3.5l6 6-8.2 8.2a2.4 2.4 0 0 1-3.4 0l-2.4-2.4a2.4 2.4 0 0 1 0-3.4z" /><path d="M6.5 15.5L3 19M14.5 3.5l2.2 2.2" /></>,
   send: <><path d="M21 3L10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8z" /></>,
   info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none" /></>,
+  bell: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>,
 };
 const Icon = ({ name, size = 18 }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -115,7 +116,15 @@ function Ticker({ matches, onOpen }) {
 }
 
 /* ---------- score header ---------- */
-function ScoreHeader({ match, presence, flash, user }) {
+function ScoreHeader({ match, presence, flash, user, showToast }) {
+  const [notify, setNotify] = useState(() => localStorage.wicketAlerts === 'on');
+  async function toggleNotify() {
+    if (!('Notification' in window)) { showToast('Notifications are not supported in this browser'); return; }
+    if (notify) { localStorage.wicketAlerts = 'off'; setNotify(false); showToast('Wicket alerts off'); return; }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') { localStorage.wicketAlerts = 'on'; setNotify(true); showToast('Wicket alerts on'); }
+    else showToast('Notification permission was not granted');
+  }
   const chasing = match.current_innings === 2 && match.target;
   const need = chasing ? match.target - match.runs : null;
   const ballsLeft = 120 - (match.legal_balls || 0);
@@ -129,6 +138,8 @@ function ScoreHeader({ match, presence, flash, user }) {
         <span className="meta-item">Demo T20 · Innings {match.current_innings}</span>
         <span className="meta-item"><Icon name="pin" size={14} /> {match.venue}</span>
         <span className="meta-item push"><Icon name="users" size={14} /> {presence} watching</span>
+        <button className={`alert-toggle ${notify ? 'on' : ''}`} onClick={toggleNotify} aria-pressed={notify}>
+          <Icon name="bell" size={14} /> Wicket alerts {notify ? 'on' : 'off'}</button>
       </div>
 
       <h1 className="match-title">{match.team_a} <span>vs</span> {match.team_b}</h1>
@@ -245,7 +256,8 @@ export default function App() {
   const load = useCallback(() => {
     setError('');
     api('/api/matches').then(setMatches).catch((e) => setError(e.message));
-    api('/api/matches/demo').then(setMatch).catch((e) => setError(e.message));
+    api('/api/matches/demo').then((m) => { setMatch(m); try { localStorage.lastMatch = JSON.stringify(m); } catch {} })
+      .catch((e) => { try { const cached = JSON.parse(localStorage.lastMatch || 'null'); if (cached) setMatch(cached); else setError(e.message); } catch { setError(e.message); } });
     api('/api/matches/demo/chat').then(setChat).catch(() => {});
     api('/api/matches/demo/leaderboard').then(setBoard).catch(() => {});
   }, []);
@@ -273,6 +285,10 @@ export default function App() {
           setBalls((prev) => [ball, ...prev.filter((b) => b.seq !== ball.seq)].slice(0, 60));
           if (ball.is_wicket || ball.runs >= 4) {
             setFlash(ball.is_wicket ? 'WICKET!' : ball.runs === 6 ? 'SIX!' : 'FOUR!');
+            if (ball.is_wicket && localStorage.wicketAlerts === 'on'
+                && 'Notification' in window && Notification.permission === 'granted') {
+              try { new Notification('Wicket!', { body: `${ball.bowler} gets ${ball.batsman}. Score ${ball.score_after}.` }); } catch { /* ignore */ }
+            }
             setTimeout(() => setFlash(''), 1800);
           }
         } else if (msg.type === 'commentary') {
@@ -318,7 +334,7 @@ export default function App() {
       <p className="crumb">Matches <span aria-hidden="true">›</span> Demo T20 <span aria-hidden="true">›</span> <b>{match.team_a} vs {match.team_b}</b></p>
       <div className="layout" id="match-room">
         <div className="main-col">
-          <ScoreHeader match={match} presence={presence} flash={flash} user={user} />
+          <ScoreHeader match={match} presence={presence} flash={flash} user={user} showToast={showToast} />
           <nav className="tabs" role="tablist" aria-label="Match sections">
             {TABS.map(([t, icon]) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''}
