@@ -61,7 +61,7 @@ export function matchView(m) {
     legal_balls: inn.balls, overs: oversText(inn.balls), run_rate: runRate(inn.runs, inn.balls),
     target: m.target,
     required_run_rate: (m.current_innings === 2 && m.target && ballsLeft > 0) ? +(((m.target - inn.runs) / ballsLeft) * 6).toFixed(2) : null };
-  const notOut = inn.batting.filter(b => !b.out && b.balls > 0).slice(-2)
+  const notOut = inn.batting.filter((b, i) => !b.out && (b.balls > 0 || i <= inn.wickets + 1)).slice(-2)
     .map(b => ({ ...b, strike_rate: b.balls ? +(b.runs / b.balls * 100).toFixed(1) : 0 }));
   const lastBall = m.balls[m.balls.length - 1];
   const bowlerStats = lastBall ? inn.bowling[lastBall.bowler] : null;
