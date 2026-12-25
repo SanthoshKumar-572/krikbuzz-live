@@ -84,3 +84,21 @@ visitor needs an API key.
   beyond that needs the database.
 - Commentary quality without a Gemini key is template-level, by design:
   reliability of the feed beats prose.
+
+## Good-to-have status
+- G2 innings summary: done. When an innings ends, `inningsSummary()` in
+  `server/src/app.js` builds a summary + 3 highlights (top scorer, best
+  bowler, biggest over/boundaries) from stored data only, stores it on the
+  match, broadcasts `innings_summary` over WebSocket, and Ask-the-match
+  can answer "innings summary?" from it.
+- Bonus: opt-in wicket notifications (browser Notification API), PWA
+  offline scorecard (service worker caches shell + last match API
+  response), voice Ask-the-match (Web Speech API where supported).
+- G1 Redis pub/sub: skipped on the free single-instance deploy (no Redis
+  available). The event bus (`onEvent`/`emitEvent`) is the seam: a second
+  instance would publish/subscribe ball/chat/leaderboard events through
+  Redis and each instance fans out to its own sockets, with seq replay
+  unchanged because seq is assigned by the simulator process.
+- M6 cost guard: Ask answers are cached per (match, ball seq, question)
+  and rate-limited per IP (30/min); commentary defaults to templates and
+  only calls Gemini when a key is set, with a 2.5s timeout.

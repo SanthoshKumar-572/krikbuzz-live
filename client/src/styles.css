@@ -309,3 +309,8 @@ th{color:var(--muted);font-size:.7rem;text-transform:uppercase;letter-spacing:.0
   color:var(--muted);border-radius:99px;padding:4px 11px;font-size:.8rem;font-weight:700}
 .alert-toggle:hover{border-color:var(--green);color:var(--green-dark)}
 .alert-toggle.on{background:#e2f6ea;border-color:#7ed3a6;color:#065f46}
+
+.summary-card{background:#fffbeb;border:1px solid #f2d492;border-radius:10px;padding:13px 16px;margin:14px 0}
+.summary-card p{margin:4px 0;color:#4a3a10}
+.summary-score{margin-left:auto;font-size:.9rem;color:var(--green-dark)}
+.highlights{margin:8px 0 2px;padding-left:18px;color:#4a3a10}

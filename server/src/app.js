@@ -89,6 +89,7 @@ export function matchView(m) {
     current_batsmen: notOut, current_bowler, partnership: { runs: partnership_runs, balls: partnership_balls },
     win_probability, required_run_rate: scoreboard.required_run_rate, scoreboard,
     last_seq: m.ballSeq || 0, seq: m.ballSeq || 0, next_prediction: nextPredictionTarget(m),
+    innings_summaries: m.innings_summaries || [],
     last12: m.balls.slice(-12).map(b => b.is_wicket ? 'W' : String(b.runs)),
     innings_detail: m.innings.map(i => ({ number: i.number, batting_team: i.batting_team, runs: i.runs, wickets: i.wickets,
       overs: oversText(i.balls), legal_balls: i.balls, extras: i.extras, batting: i.batting,
@@ -97,6 +98,29 @@ export function matchView(m) {
 }
 // Back-compat: older client read match.innings as the detail array.
 const withInnings = (m) => { const v = matchView(m); return { ...v, innings: v.innings_detail, current_innings: v.current_innings }; };
+
+// G2: AI-style innings summary, computed only from stored innings data
+// (same grounding rule as Ask: numbers come from the store, never invented).
+export function inningsSummary(m, inn, loop) {
+  const balls = m.balls.filter(b => b.loop === loop && b.innings === inn.number);
+  const top = [...inn.batting].filter(b => b.balls > 0).sort((a, b) => b.runs - a.runs)[0];
+  const bestBowler = Object.values(inn.bowling).filter(b => b.balls > 0)
+    .sort((a, b) => b.wickets - a.wickets || a.runs - b.runs)[0];
+  const fours = balls.filter(b => b.runs === 4).length;
+  const sixes = balls.filter(b => b.runs === 6).length;
+  const byOver = {};
+  for (const b of balls) byOver[b.over] = (byOver[b.over] || 0) + b.runs;
+  const bigOver = Object.entries(byOver).sort((a, b) => b[1] - a[1])[0];
+  const highlights = [
+    top ? `${top.name} top-scored with ${top.runs} off ${top.balls} balls` : 'No batter faced a ball',
+    bestBowler ? `${bestBowler.name} was the pick of the bowlers: ${bestBowler.wickets}/${bestBowler.runs}` : 'No bowling figures recorded',
+    bigOver ? `Biggest over was over ${Number(bigOver[0]) + 1} with ${bigOver[1]} runs; ${fours} fours and ${sixes} sixes in the innings` : `${fours} fours and ${sixes} sixes in the innings`,
+  ];
+  return { innings: inn.number, loop, batting_team: inn.batting_team,
+    score: `${inn.runs}/${inn.wickets}`, overs: oversText(inn.balls),
+    summary: `${inn.batting_team} finished on ${inn.runs}/${inn.wickets} in ${oversText(inn.balls)} overs. ${highlights.join('. ')}.`,
+    highlights, created_at: new Date().toISOString() };
+}
 
 export function leaderboard(matchId = null, limit = 20) {
   const totals = new Map(), stats = new Map();
@@ -153,6 +177,10 @@ function answerQuestion(matchId, question) {
   if (/top bowler|best bowler|most wickets|wicket.?taker/.test(q)) {
     const t = call('get_top_bowler', { matchId });
     return { answer: t ? `Best bowler so far is ${t.player} with ${t.wickets} wickets for ${t.runs} runs in ${t.overs} overs.` : 'No bowler has bowled yet in the stored data.', toolsCalled };
+  }
+  if (/summary|summarise|summarize|highlights/.test(q)) {
+    const sum = (m.innings_summaries || []).slice(-1)[0];
+    return { answer: sum ? sum.summary : 'No innings has finished yet, so there is no innings summary in the stored data.', toolsCalled };
   }
   if (/leaderboard|top predictor|points table|who.*leading.*predict/.test(q)) {
     const lb = call('get_leaderboard', { limit: 5, matchId });
@@ -322,10 +350,23 @@ export function createApp() {
     res.json(store.chat.filter(c => c.match_id === m.id && !c.flagged).slice(-50));
   });
 
+  // M6 cost guard: per-IP rate limit + answer cache keyed by ball seq, so
+  // repeated questions about the same state never re-run the AI path.
+  const askCache = new Map(); const askTimes = new Map();
   const ask = (matchId, req, res) => {
     const question = req.body?.question ?? '';
     if (!String(question).trim()) return res.status(400).json({ error: 'question required' });
-    res.json(answerQuestion(matchId, question));
+    const ip = req.ip || 'unknown'; const now = Date.now();
+    const recent = (askTimes.get(ip) || []).filter(t => now - t < 60000);
+    if (recent.length >= 30) return res.status(429).json({ error: 'Rate limit: 30 questions per minute' });
+    recent.push(now); askTimes.set(ip, recent);
+    const m = store.matches.find(x => x.id === matchId);
+    const key = `${matchId}:${m ? m.ballSeq : 0}:${String(question).trim().toLowerCase()}`;
+    if (askCache.has(key)) return res.json(askCache.get(key));
+    const answer = answerQuestion(matchId, question);
+    if (askCache.size > 200) askCache.clear();
+    askCache.set(key, answer);
+    res.json(answer);
   };
   app.post('/api/matches/:id/ask', (req, res) => { const m = findMatch(req, res); if (m) ask(m.id, req, res); });
   app.post('/api/ask', (req, res) => ask(req.body?.matchId || 'demo', req, res)); // legacy
@@ -362,6 +403,7 @@ function overRuns(m, loop, innings, over) {
 export function bowlAndBroadcast(m) {
   const loopBefore = m.loop || 1;
   const inningsBefore = m.current_innings;
+  const innBefore = m.innings[m.current_innings - 1];
   const ball = bowlBall(m);
   ball.commentary = templateCommentary(ball); // instant one-liner on the feed
   const loopAfter = m.loop || 1;
@@ -390,6 +432,11 @@ export function bowlAndBroadcast(m) {
       p.actual = outcomeOf(ball); p.points = scoreBallPrediction(p.pick, p.actual); p.settled = true;
       ballResults.push(p);
     }
+  }
+  if (inningsEnded) {
+    const summary = inningsSummary(m, innBefore, loopBefore);
+    m.innings_summaries = [...(m.innings_summaries || []), summary].slice(-4);
+    emitEvent('innings_summary', { matchId: m.id, summary });
   }
   emitEvent('ball', { matchId: m.id, seq: ball.seq, ball, match: withInnings(m) });
   if (ballResults.length) emitEvent('prediction_result', { matchId: m.id, seq: ball.seq, results: ballResults });

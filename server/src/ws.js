@@ -29,6 +29,8 @@ export function attachWebSocket(server) {
         send(client, { type: 'leaderboard', matchId: msg.matchId, leaderboard: msg.leaderboard });
       } else if (msg.type === 'commentary' && msg.matchId === client.matchId) {
         send(client, { type: 'commentary', matchId: msg.matchId, seq: msg.seq, ball: msg.ball });
+      } else if (msg.type === 'innings_summary' && msg.matchId === client.matchId) {
+        send(client, { type: 'innings_summary', matchId: msg.matchId, summary: msg.summary });
       } else if (msg.type === 'matches') {
         send(client, { type: 'matches', matches: msg.matches });
       }

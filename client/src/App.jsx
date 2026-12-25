@@ -33,6 +33,7 @@ const PATHS = {
   send: <><path d="M21 3L10.5 13.5M21 3l-6.8 18-3.7-7.5L3 9.8z" /></>,
   info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none" /></>,
   bell: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>,
+  mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" /></>,
 };
 const Icon = ({ name, size = 18 }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -295,6 +296,9 @@ export default function App() {
           setBalls((prev) => prev.map((b) => (b.seq === msg.seq ? msg.ball : b)));
         } else if (msg.type === 'chat') {
           setChat((prev) => (prev.some((c) => c.id === msg.message.id) ? prev : [...prev.slice(-49), msg.message]));
+        } else if (msg.type === 'innings_summary') {
+          setMatch((prev) => prev ? { ...prev, innings_summaries: [...(prev.innings_summaries || []), msg.summary].slice(-4) } : prev);
+          showToast(`Innings ${msg.summary.innings} done: ${msg.summary.batting_team} ${msg.summary.score}`);
         } else if (msg.type === 'leaderboard') setBoard(msg.leaderboard);
         else if (msg.type === 'presence') setPresence(msg.count);
         else if (msg.type === 'matches') setMatches(msg.matches);
@@ -303,7 +307,7 @@ export default function App() {
       ws.onerror = () => ws.close();
     }
     return () => { closed = true; clearTimeout(retry); ws?.close(); };
-  }, [load]);
+  }, [load, showToast]);
 
   const shell = (body) => (
     <div className="page">
@@ -335,7 +339,14 @@ export default function App() {
       <div className="layout" id="match-room">
         <div className="main-col">
           <ScoreHeader match={match} presence={presence} flash={flash} user={user} showToast={showToast} />
-          <nav className="tabs" role="tablist" aria-label="Match sections">
+          <nav className="tabs" role="tablist" aria-label="Match sections"
+            onKeyDown={(e) => {
+              if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+              const i = TABS.findIndex(([t]) => t === tab);
+              const next = TABS[(i + (e.key === 'ArrowRight' ? 1 : TABS.length - 1)) % TABS.length][0];
+              setTab(next);
+              requestAnimationFrame(() => document.querySelector(`[role="tab"][aria-selected="true"]`)?.focus());
+            }}>
             {TABS.map(([t, icon]) => (
               <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'active' : ''}
                 onClick={() => setTab(t)}><Icon name={icon} size={16} /> {t}</button>
@@ -395,6 +406,19 @@ function MatchCard({ m, onOpen }) {
   );
 }
 
+function SummaryCard({ match }) {
+  const sum = (match.innings_summaries || []).slice(-1)[0];
+  if (!sum) return null;
+  return (
+    <section className="summary-card" aria-label="Innings summary">
+      <h2 className="section-title"><Icon name="spark" /> Innings {sum.innings} summary
+        <span className="summary-score">{sum.batting_team} {sum.score} ({sum.overs} ov)</span></h2>
+      <p>{sum.summary}</p>
+      <ul className="highlights">{sum.highlights.map((h, i) => <li key={i}>{h}</li>)}</ul>
+    </section>
+  );
+}
+
 function LiveTab({ match, balls, setBalls, goTab }) {
   const latest = balls[0];
   return (
@@ -414,6 +438,7 @@ function LiveTab({ match, balls, setBalls, goTab }) {
         <button className="btn ghost" onClick={() => goTab('Ask AI')}><Icon name="spark" size={16} /> Ask the match</button>
         <button className="btn ghost" onClick={() => goTab('Chat')}><Icon name="chat" size={16} /> Fan chat</button>
       </div>
+      <SummaryCard match={match} />
       <h2 className="section-title">Ball by ball</h2>
       <BallFeed balls={balls} setBalls={setBalls} limit={12} />
       {balls.length > 12 && <button className="btn ghost wide" onClick={() => goTab('Commentary')}>Full commentary</button>}
@@ -462,6 +487,7 @@ function Scorecard({ match }) {
   if (!innings.length) return <Empty>No scorecard yet.</Empty>;
   return (
     <section aria-label="Scorecard">
+      <SummaryCard match={match} />
       {innings.map((inn) => (
         <div key={inn.number} className="innings">
           <h2 className="innings-title">
@@ -598,7 +624,7 @@ function AIChatPanel() {
       <h2 className="section-title"><Icon name="spark" /> Ask the match</h2>
       <p className="muted note">Answers come only from stored match data. If the data does not have it, the AI says so.</p>
       <div className="chips">
-        {['What is the score?', 'Who is the top scorer?', 'Best bowler?', 'Last over?'].map((s) => (
+        {['What is the score?', 'Who is the top scorer?', 'Best bowler?', 'Last over?', 'Innings summary?'].map((s) => (
           <button key={s} className="chip" onClick={() => { setQ(s); ask(s); }}>{s}</button>
         ))}
       </div>
@@ -616,6 +642,15 @@ function AIChatPanel() {
       <div className="row composer">
         <input aria-label="Question for the AI" value={q} placeholder="Ask about this match…"
           onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ask()} />
+        {(window.SpeechRecognition || window.webkitSpeechRecognition) && (
+          <button className="btn ghost" aria-label="Ask by voice" onClick={() => {
+            const Rec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            const rec = new Rec(); rec.lang = 'en-IN';
+            rec.onresult = (ev) => { const text = ev.results[0][0].transcript; setQ(text); ask(text); };
+            rec.onerror = () => setMsg('Voice input did not work, please type your question.');
+            rec.start();
+          }}><Icon name="mic" size={16} /></button>
+        )}
         <button className="btn" onClick={() => ask()} disabled={busy}>{busy ? 'Thinking…' : 'Ask'}</button>
       </div>
       {msg && <p className="err" role="alert">{msg}</p>}

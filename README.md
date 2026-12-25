@@ -72,8 +72,9 @@ npm test
 | Tests + GitHub Actions CI | Done |
 | Bonus: wicket notifications (opt-in browser alerts) | Done |
 | Bonus: PWA — installable, offline scorecard (service worker) | Done |
-| G1 Redis pub/sub across instances | Skipped |
-| G2 AI innings summary | Skipped |
+| G1 Redis pub/sub across instances | Skipped — design in ARCHITECTURE.md; free tier runs one instance, no Redis available |
+| G2 AI innings summary (3 highlights, grounded in stored data) | Done |
+| Bonus: voice Ask-the-match (Web Speech, where supported) | Done |
 
 ## API contract
 - `GET /api/health` → `{ "status": "ok" }`
