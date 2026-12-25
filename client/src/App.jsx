@@ -34,6 +34,11 @@ const PATHS = {
   info: <><circle cx="12" cy="12" r="8.5" /><path d="M12 11v5" /><circle cx="12" cy="8" r="1.1" fill="currentColor" stroke="none" /></>,
   bell: <><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>,
   mic: <><rect x="9" y="3" width="6" height="11" rx="3" /><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" /></>,
+  home: <path d="M4 11l8-7 8 7v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 20z" />,
+  calendar: <><rect x="4" y="5.5" width="16" height="15" rx="2" /><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4" /></>,
+  user: <><circle cx="12" cy="8.5" r="3.6" /><path d="M4.5 20.5c.8-3.6 3.8-5.4 7.5-5.4s6.7 1.8 7.5 5.4" /></>,
+  shield: <><path d="M12 3l7 2.6v5.6c0 4.6-3 7.8-7 9.8-4-2-7-5.2-7-9.8V5.6z" /><path d="M9 12l2.2 2.2L15.5 10" /></>,
+  chart: <path d="M4 20V10M10 20V4M16 20v-8M21 20H3" />,
 };
 const Icon = ({ name, size = 18 }) => (
   <svg className="icon" width={size} height={size} viewBox="0 0 24 24" fill="none"
@@ -231,6 +236,182 @@ function SimulateButton() {
   return <div className="row admin-row"><button className="btn ghost" onClick={go}>Admin: simulate an over</button>{msg && <span>{msg}</span>}</div>;
 }
 
+const SIDE = [
+  ['Live', 'home', 'Home'], ['Matches', 'calendar', 'Matches'],
+  ['Predictions', 'target', 'Predictions'], ['Leaderboard', 'trophy', 'Leaderboard'],
+  ['Chat', 'chat', 'Chat'], ['Ask AI', 'spark', 'Ask AI'],
+  ['Profile', 'user', 'Profile'], ['Admin', 'shield', 'Admin'],
+];
+function Sidebar({ view, goTab, user }) {
+  return (
+    <aside className="sidebar" aria-label="Primary">
+      <nav>
+        {SIDE.map(([v, icon, label]) => (
+          <button key={v} className={view === v ? 'active' : ''} onClick={() => goTab(v)}
+            aria-current={view === v || undefined}>
+            <Icon name={icon} size={19} /><span>{label}</span>
+            {v === 'Admin' && user?.role !== 'admin' && <small className="side-lock">admin</small>}
+          </button>
+        ))}
+      </nav>
+      <div className="side-note">
+        <b>Feel the Cricket</b>
+        <span>with Krikbuzz AI — live scores, predictions and grounded answers.</span>
+      </div>
+    </aside>
+  );
+}
+
+function Hero({ match, goTab }) {
+  return (
+    <section className="hero" aria-label="Krikbuzz Live">
+      <svg className="hero-stadium" viewBox="0 0 800 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#1b1040" /><stop offset=".55" stopColor="#2b1a6e" /><stop offset="1" stopColor="#0b3b5e" />
+          </linearGradient>
+          <radialGradient id="glow" cx=".5" cy=".5" r=".5">
+            <stop offset="0" stopColor="#fff7cc" stopOpacity=".95" /><stop offset="1" stopColor="#fff7cc" stopOpacity="0" />
+          </radialGradient>
+        </defs>
+        <rect width="800" height="190" fill="url(#sky)" />
+        <circle cx="120" cy="42" r="55" fill="url(#glow)" /><circle cx="680" cy="42" r="55" fill="url(#glow)" />
+        <g fill="#fff">
+          {Array.from({ length: 5 }).map((_, r) => Array.from({ length: 6 }).map((_, c) => (
+            <circle key={`${r}-${c}`} cx={96 + c * 10} cy={30 + r * 9} r="2.6" opacity=".95" />)))}
+          {Array.from({ length: 5 }).map((_, r) => Array.from({ length: 6 }).map((_, c) => (
+            <circle key={`b${r}-${c}`} cx={656 + c * 10} cy={30 + r * 9} r="2.6" opacity=".95" />)))}
+        </g>
+        <path d="M105 78 L118 150 M695 78 L682 150" stroke="#8fb7ff" strokeWidth="5" strokeLinecap="round" />
+        <path d="M0 150 Q400 96 800 150 L800 190 L0 190 Z" fill="#0a5c3a" />
+        <path d="M0 158 Q400 108 800 158" fill="none" stroke="#12a150" strokeWidth="3" opacity=".7" />
+        <ellipse cx="400" cy="172" rx="150" ry="15" fill="#c9b18a" opacity=".9" />
+        <path d="M392 158v14M400 158v14M408 158v14" stroke="#fff" strokeWidth="2.4" strokeLinecap="round" />
+        <g fill="#0d1530" opacity=".85">
+          {Array.from({ length: 40 }).map((_, i) => (
+            <circle key={i} cx={20 + i * 20} cy={140 + (i % 3) * 5} r="5" />))}
+        </g>
+      </svg>
+      <div className="hero-copy">
+        <span className="live-badge"><span className="live-dot" /> LIVE NOW</span>
+        <h2>Feel the Cricket with Krikbuzz AI!</h2>
+        <p>{match.team_a} vs {match.team_b} · {match.batting_team} {match.score} ({match.overs} ov) · {match.venue}</p>
+        <div className="hero-cta">
+          <button className="btn hero-btn" onClick={() => goTab('Predictions')}><Icon name="target" size={16} /> Predict &amp; win points</button>
+          <button className="btn ghost hero-ghost" onClick={() => goTab('Ask AI')}><Icon name="spark" size={16} /> Ask the match</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function MatchesView({ matches, goTab }) {
+  const [openId, setOpenId] = useState('demo');
+  const groups = [['live', 'Live now'], ['upcoming', 'Upcoming'], ['finished', 'Past matches']];
+  return (
+    <section aria-label="All matches">
+      {groups.map(([status, label]) => (
+        <div key={status}>
+          <h2 className="section-title">{label}</h2>
+          {matches.filter((m) => m.status === status).length
+            ? matches.filter((m) => m.status === status).map((m) => (
+              <article key={m.id} className="match-detail-card">
+                <MatchCard m={m} onOpen={() => goTab('Live')} />
+                <button className="btn ghost small" aria-expanded={openId === m.id}
+                  onClick={() => setOpenId(openId === m.id ? '' : m.id)}>
+                  {openId === m.id ? 'Hide details' : 'Match details'}</button>
+                {openId === m.id && (
+                  <div className="match-detail">
+                    <p className="muted"><Icon name="pin" size={14} /> {m.venue}
+                      {m.starts_at && <> · <Icon name="clock" size={14} /> {new Date(m.starts_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</>}
+                    </p>
+                    {m.result && <p className="result-text">{m.result}</p>}
+                    {m.status === 'upcoming'
+                      ? <p className="muted">Squads are ready. Predictions open when the match goes live.</p>
+                      : <Scorecard match={m} />}
+                  </div>
+                )}
+              </article>
+            ))
+            : <Empty>No {status} matches right now.</Empty>}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+function ProfileView({ user, setUser, board, goTab }) {
+  const [mine, setMine] = useState([]);
+  useEffect(() => { if (user) api('/api/my/predictions').then(setMine).catch(() => {}); }, [user]);
+  if (!user) return (
+    <section aria-label="Profile">
+      <h2 className="section-title"><Icon name="user" /> Profile</h2>
+      <Empty>You are not logged in. Tap Login at the top — the demo login is filled in for you.</Empty>
+    </section>
+  );
+  const me = board.find((u) => u.user_id === user.id);
+  const settled = mine.filter((p) => p.settled);
+  return (
+    <section aria-label="Profile">
+      <div className="profile-head">
+        <span className="avatar big" aria-hidden="true">{initials(user.name)}</span>
+        <div><h2>{user.name}</h2><p className="muted">{user.email} · {user.role}</p></div>
+        <button className="btn ghost" onClick={() => { localStorage.clear(); setUser(null); }}>Logout</button>
+      </div>
+      <dl className="stat-strip profile-stats">
+        <div><dt>Points</dt><dd>{me?.points ?? 0}</dd></div>
+        <div><dt>Rank</dt><dd>{me ? `#${me.rank}` : '—'}</dd></div>
+        <div><dt>Predictions</dt><dd>{mine.length}</dd></div>
+        <div><dt>Accuracy</dt><dd>{me?.accuracy ?? 0}%</dd></div>
+      </dl>
+      <h2 className="section-title">My predictions</h2>
+      {mine.length
+        ? <ul className="history">{mine.slice(0, 12).map((p) => (
+            <li key={p.id}>Innings {p.innings} over {p.over + 1}: {p.bucket} — {p.settled ? `${p.points} pts` : 'waiting…'}</li>))}</ul>
+        : <Empty>No predictions yet. <button className="link-btn" onClick={() => goTab('Predictions')}>Predict the next over</button></Empty>}
+      {settled.length > 0 && <p className="muted">{settled.filter((p) => p.points === 10).length} exact buckets so far. Keep going!</p>}
+    </section>
+  );
+}
+
+function AdminView({ user, match, matches, board, chat, presence }) {
+  const [msg, setMsg] = useState('');
+  async function simulate(balls) {
+    try {
+      const d = await api('/api/matches/demo/simulate', { method: 'POST', body: JSON.stringify({ balls }) });
+      setMsg(`Simulated ${d.simulated} balls (last seq ${d.last_seq}).`);
+    } catch (e) { setMsg(e.message); }
+  }
+  if (user?.role !== 'admin') return (
+    <section aria-label="Admin">
+      <h2 className="section-title"><Icon name="shield" /> Admin</h2>
+      <Empty>Admin only. The server enforces this role — fan tokens get HTTP 403 on simulate.
+        Demo admin login is in the README for evaluators.</Empty>
+    </section>
+  );
+  return (
+    <section aria-label="Admin">
+      <h2 className="section-title"><Icon name="shield" /> Admin control</h2>
+      <dl className="stat-strip profile-stats">
+        <div><dt>Match</dt><dd>{match.batting_team} {match.score}</dd></div>
+        <div><dt>Ball seq</dt><dd>{match.last_seq}</dd></div>
+        <div><dt>Watching</dt><dd>{presence}</dd></div>
+        <div><dt>Matches</dt><dd>{matches.length}</dd></div>
+        <div><dt>Fans on board</dt><dd>{board.length}</dd></div>
+        <div><dt>Chat msgs</dt><dd>{chat.length}</dd></div>
+      </dl>
+      <h2 className="section-title">Simulate balls</h2>
+      <div className="quick-links">
+        {[1, 6, 30].map((n) => (
+          <button key={n} className="btn ghost" onClick={() => simulate(n)}>Simulate {n} ball{n > 1 ? 's' : ''}</button>
+        ))}
+      </div>
+      {msg && <p className="status-msg" aria-live="polite">{msg}</p>}
+      <p className="muted note">Demo match also bowls automatically every 3 seconds and loops forever.</p>
+    </section>
+  );
+}
+
 /* ---------- app ---------- */
 export default function App() {
   const [matches, setMatches] = useState([]);
@@ -337,7 +518,9 @@ export default function App() {
     <>
       <p className="crumb">Matches <span aria-hidden="true">›</span> Demo T20 <span aria-hidden="true">›</span> <b>{match.team_a} vs {match.team_b}</b></p>
       <div className="layout" id="match-room">
+        <Sidebar view={tab} goTab={goTab} user={user} />
         <div className="main-col">
+          <Hero match={match} goTab={goTab} />
           <ScoreHeader match={match} presence={presence} flash={flash} user={user} showToast={showToast} />
           <nav className="tabs" role="tablist" aria-label="Match sections"
             onKeyDown={(e) => {
@@ -354,11 +537,19 @@ export default function App() {
           </nav>
           <section className="panel" role="tabpanel" aria-label={tab}>
             {tab === 'Live' && <LiveTab match={match} balls={balls} setBalls={setBalls} goTab={goTab} />}
+            {tab === 'Matches' && <MatchesView matches={matches} goTab={goTab} />}
             {tab === 'Commentary' && <BallFeed balls={balls} setBalls={setBalls} />}
             {tab === 'Scorecard' && <Scorecard match={match} />}
             {tab === 'Predictions' && <Predictions user={user} board={board} match={match} showToast={showToast} />}
+            {tab === 'Leaderboard' && (<>
+              <h2 className="section-title"><Icon name="trophy" /> Leaderboard</h2>
+              <LeaderboardTable board={board} />
+              <p className="muted note">Right bucket = 10 pts, adjacent bucket = 3 pts. Updates live over WebSocket.</p>
+            </>)}
             {tab === 'Chat' && <ChatPanel chat={chat} setChat={setChat} user={user} presence={presence} />}
             {tab === 'Ask AI' && <AIChatPanel />}
+            {tab === 'Profile' && <ProfileView user={user} setUser={setUser} board={board} goTab={goTab} />}
+            {tab === 'Admin' && <AdminView user={user} match={match} matches={matches} board={board} chat={chat} presence={presence} />}
           </section>
         </div>
         <aside className="side-col" aria-label="More matches and leaderboard">
@@ -512,6 +703,17 @@ function Scorecard({ match }) {
               : <tr><td colSpan="5" className="muted">No bowling yet.</td></tr>}
             </tbody>
           </table></div>
+          {inn.partnerships?.length > 0 && (
+            <>
+              <h3 className="sub-title">Partnerships</h3>
+              <div className="table-scroll"><table className="data-table">
+                <thead><tr><th scope="col">Wicket</th><th scope="col">Batters</th><th scope="col">Runs</th><th scope="col">Balls</th></tr></thead>
+                <tbody>{inn.partnerships.map((pt) => (
+                  <tr key={pt.wicket}><td>{pt.wicket}</td><td>{pt.batsmen}</td><td><b>{pt.runs}</b></td><td>{pt.balls ?? '—'}</td></tr>))}
+                </tbody>
+              </table></div>
+            </>
+          )}
           {inn.fall_of_wickets.length > 0 && (
             <p className="fow"><b>Fall of wickets:</b> {inn.fall_of_wickets.map((f) => `${f.score}-${f.wicket} (${f.batsman}, ${f.over} ov)`).join(' · ')}</p>
           )}

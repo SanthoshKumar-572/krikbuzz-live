@@ -12,12 +12,16 @@ Built for AccioJob India AI Open 2026, Round 2 (Full Stack Developer · Build).
 _Screenshots will be added from the live deployment._
 
 ## Highlights
-- Real match-centre UI: deep-green header with live-feed status, score
-  ticker strip, big team score rows, CRR/target/partnership stat strip,
-  batters/bowler tables, recent-balls dots and win-probability bar.
-  Six tabs (Live / Scorecard / Commentary / Predictions / Chat / Ask AI),
-  right rail with matches + top predictors + match info, mobile-first
+- Premium dark match-centre UI: navy/purple/blue/green theme, stadium
+  hero ("Feel the Cricket with Krikbuzz AI!"), sidebar (Home / Matches /
+  Predictions / Leaderboard / Chat / Ask AI / Profile / Admin), score
+  ticker, big team score rows, CRR/target/partnership stat strip,
+  batters/bowler tables, recent-balls dots, win-probability bar.
+  Six match tabs (Live / Scorecard / Commentary / Predictions / Chat /
+  Ask AI), live/upcoming/past match cards with details, partnerships +
+  fall of wickets in the scorecard, right rail, mobile-first (360-430px)
   with bottom nav, original inline SVG icons (no stock/emoji icons)
+- Walkthrough prep: `docs/WALKTHROUGH.md`
 - Live scoreboard: current batters/bowler, partnership, last 12 balls,
   win-probability bar, wicket/boundary flash
 - Contract over-bucket predictions **plus** a bonus next-ball game
@@ -100,6 +104,16 @@ Extras kept: `POST /api/matches/:id/ball-predictions {pick}` (next-ball game),
 `GET /api/my/ball-predictions`, latest-30 default on `GET /api/matches/:id/balls`, `GET /api/matches/:id`, `GET /api/leaderboard`,
 `GET /api/matches/:id/chat`, `GET /api/my/predictions`, `POST /api/ask`,
 Socket.IO rooms.
+
+## Storage limitation (honest)
+The live demo runs on an in-memory store so the link works with zero
+setup; users/predictions/chat reset on redeploy or restart. Mongoose
+schemas are in `server/src/models.js` and the server connects to MongoDB
+when `MONGODB_URI` is set, but wiring the store to MongoDB persistence
+is the known next step — it is not claimed as done. Gemini is optional
+and server-side only (`GEMINI_API_KEY` in the host dashboard, never in
+the frontend or repo); without it, template commentary keeps the feed
+running.
 
 ## AI usage log
 AI tools (Muse, Claude) were used to help write and review code, as allowed

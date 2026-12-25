@@ -14,8 +14,34 @@ export const store = {
     { id: 'm3', team_a: 'England', team_b: 'New Zealand', status: 'finished', venue: "Lord's, London", starts_at: new Date(Date.now() - 864e5).toISOString(), current_innings: 1, target: 181, innings: [newInnings(1, 'India')], balls: [], ballSeq: 0, loop: 1, result: 'England won by 6 wickets' }],
 };
 store.matches[1].innings[0].batting_team = 'Chennai Super Kings';
-store.matches[2].innings[0].batting_team = 'England';
-store.matches[2].innings[0].runs = 180; store.matches[2].innings[0].wickets = 7; store.matches[2].innings[0].balls = 120;
+store.matches[1].innings[0].batting = ['Ruturaj Gaikwad','Devon Conway','Shivam Dube','MS Dhoni','Ravindra Jadeja','Moeen Ali','Deepak Chahar','Shardul Thakur','Tushar Deshpande','Matheesha Pathirana','Maheesh Theekshana']
+  .map(name => ({ name, runs: 0, balls: 0, fours: 0, sixes: 0, out: false, dismissal: '' }));
+// Finished match with a real-looking completed scorecard (seed data).
+{
+  const inn = store.matches[2].innings[0];
+  inn.batting_team = 'England'; inn.runs = 181; inn.wickets = 4; inn.balls = 112; inn.extras = 9;
+  inn.batting = [
+    ['Phil Salt', 42, 26, 6, 1, 'c Williamson b Southee'], ['Jos Buttler', 58, 35, 7, 2, 'b Ferguson'],
+    ['Dawid Malan', 31, 24, 3, 1, 'c Phillips b Santner'], ['Harry Brook', 27, 18, 2, 1, 'not out'],
+    ['Liam Livingstone', 14, 9, 1, 1, 'not out'], ['Moeen Ali', 0, 0, 0, 0, ''],
+    ['Sam Curran', 0, 0, 0, 0, ''], ['Chris Woakes', 0, 0, 0, 0, ''],
+    ['Adil Rashid', 0, 0, 0, 0, ''], ['Mark Wood', 0, 0, 0, 0, ''], ['Reece Topley', 0, 0, 0, 0, ''],
+  ].map(([name, runs, balls, fours, sixes, dismissal]) =>
+    ({ name, runs, balls, fours, sixes, out: !!dismissal && dismissal !== 'not out', dismissal: dismissal === 'not out' ? '' : dismissal }));
+  inn.bowling = {
+    'Tim Southee': { name: 'Tim Southee', balls: 24, runs: 38, wickets: 1 },
+    'Lockie Ferguson': { name: 'Lockie Ferguson', balls: 24, runs: 41, wickets: 1 },
+    'Mitchell Santner': { name: 'Mitchell Santner', balls: 24, runs: 33, wickets: 1 },
+    'Trent Boult': { name: 'Trent Boult', balls: 22, runs: 36, wickets: 0 },
+    'Glenn Phillips': { name: 'Glenn Phillips', balls: 18, runs: 33, wickets: 1 },
+  };
+  inn.fall_of_wickets = [
+    { score: 68, wicket: 1, batsman: 'Phil Salt', over: '7.2' },
+    { score: 104, wicket: 2, batsman: 'Dawid Malan', over: '11.4' },
+    { score: 141, wicket: 3, batsman: 'Jos Buttler', over: '15.1' },
+  ];
+  store.matches[2].result = 'England won by 6 wickets (8 balls left)';
+}
 
 // Tiny event bus: native WebSocket hub (ws.js) and Socket.IO (index.js)
 // both subscribe here, so every transport fans out the same events.
@@ -52,6 +78,27 @@ export function nextPredictionTarget(m) {
   const over = inn.balls % 6 === 0 ? currentOver : currentOver + 1;
   if (over > 19) return m.current_innings === 1 ? { innings: 2, over: 0 } : null;
   return { innings: m.current_innings, over };
+}
+
+// Partnerships derived from stored balls: runs/balls between wickets.
+export function partnershipsFor(m, inn) {
+  const balls = m.balls.filter(b => b.innings === inn.number && b.loop === (m.loop || 1));
+  if (!balls.length) {
+    // Seeded finished match: derive from fall-of-wickets scores.
+    const fow = inn.fall_of_wickets || [];
+    if (!fow.length) return [];
+    const parts = []; let prev = 0;
+    fow.forEach((f, idx) => { parts.push({ wicket: idx + 1, runs: f.score - prev, balls: null, batsmen: f.batsman }); prev = f.score; });
+    parts.push({ wicket: fow.length + 1, runs: inn.runs - prev, balls: null, batsmen: 'unbroken' });
+    return parts;
+  }
+  const parts = []; let runs = 0, count = 0, pair = new Set();
+  for (const b of balls) {
+    runs += b.runs; count += 1; pair.add(b.batsman);
+    if (b.is_wicket) { parts.push({ wicket: parts.length + 1, runs, balls: count, batsmen: [...pair].join(' & ') }); runs = 0; count = 0; pair = new Set(); }
+  }
+  if (count) parts.push({ wicket: parts.length + 1, runs, balls: count, batsmen: [...pair].join(' & ') + ' *' });
+  return parts;
 }
 
 export function matchView(m) {
@@ -94,7 +141,8 @@ export function matchView(m) {
     innings_detail: m.innings.map(i => ({ number: i.number, batting_team: i.batting_team, runs: i.runs, wickets: i.wickets,
       overs: oversText(i.balls), legal_balls: i.balls, extras: i.extras, batting: i.batting,
       bowling: Object.values(i.bowling).map(b => ({ ...b, overs: oversText(b.balls) })),
-      fall_of_wickets: i.fall_of_wickets })) };
+      fall_of_wickets: i.fall_of_wickets,
+      partnerships: partnershipsFor(m, i) })) };
 }
 // Back-compat: older client read match.innings as the detail array.
 const withInnings = (m) => { const v = matchView(m); return { ...v, innings: v.innings_detail, current_innings: v.current_innings }; };
