@@ -521,6 +521,12 @@ export default function App() {
         <Sidebar view={tab} goTab={goTab} user={user} />
         <div className="main-col">
           <Hero match={match} goTab={goTab} />
+          <div className="sport-chips" aria-label="Sports">
+            <button className="sport-chip" onClick={() => goTab('Matches')}><Icon name="trophy" size={20} /><span>Football</span></button>
+            <button className="sport-chip active" onClick={() => goTab('Live')}><Icon name="bat" size={20} /><span>Cricket</span></button>
+            <button className="sport-chip" onClick={() => goTab('Predictions')}><Icon name="target" size={20} /><span>Predict</span></button>
+            <button className="sport-chip" onClick={() => goTab('Ask AI')}><Icon name="spark" size={20} /><span>Ask AI</span></button>
+          </div>
           <ScoreHeader match={match} presence={presence} flash={flash} user={user} showToast={showToast} />
           <nav className="tabs" role="tablist" aria-label="Match sections"
             onKeyDown={(e) => {
@@ -580,6 +586,63 @@ export default function App() {
   );
 }
 
+
+/* ---------- SportBuzz-style player hero + squads (black/orange) ---------- */
+function PlayerHero({ match }) {
+  const inn = match.innings_detail?.[match.current_innings - 1] || match.innings_detail?.[0];
+  const cur = match.current_batsmen?.[0];
+  const detail = inn?.batting?.find((b) => b.name === cur?.name) || inn?.batting?.[0];
+  if (!detail && !cur) return null;
+  const name = (detail?.name || cur.name || '').split(' ');
+  const runs = detail?.runs ?? cur.runs, balls = detail?.balls ?? cur.balls;
+  const sr = balls ? (runs / balls * 100).toFixed(2) : '0.00';
+  return (
+    <section className="player-hero" aria-label="Top player">
+      <div className="player-photo" aria-hidden="true"><span>{initials(detail?.name || cur.name)}</span></div>
+      <div className="player-info">
+        <small className="player-kicker">{match.batting_team} · at the crease</small>
+        <h2>{name.slice(0,-1).join(' ') || name[0]}<strong>{name[name.length-1]}</strong></h2>
+        <div className="player-stats">
+          <div><small>STRIKE RATE</small><b>{sr}</b></div>
+          <div><small>BALLS</small><b>{balls}</b></div>
+        </div>
+        <div className="player-tiles">
+          <div><b>{runs}</b><small>RUNS</small></div>
+          <div><b>{detail?.fours ?? 0}</b><small>FOURS</small></div>
+          <div><b>{detail?.sixes ?? 0}</b><small>SIXES</small></div>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Squads({ match }) {
+  const [side, setSide] = useState(0);
+  const innings = match.innings_detail || [];
+  const squads = innings.map((inn) => ({ team: inn.batting_team, players: inn.batting }));
+  if (!squads.length) return null;
+  const active = squads[Math.min(side, squads.length - 1)];
+  return (
+    <section className="squads" aria-label="Squads">
+      <h2 className="section-title">Squads</h2>
+      <div className="squad-toggle" role="tablist" aria-label="Choose team">
+        {squads.map((sq, i) => (
+          <button key={sq.team} role="tab" aria-selected={side === i}
+            className={side === i ? 'active' : ''} onClick={() => setSide(i)}>{sq.team}</button>
+        ))}
+      </div>
+      <div className="squad-grid">
+        {active.players.map((pl) => (
+          <div key={pl.name} className="squad-card">
+            <span className="squad-avatar" aria-hidden="true">{initials(pl.name)}</span>
+            <b>{pl.name}</b>
+            <small>{pl.out ? 'Out' : pl.balls ? 'Batting' : 'Yet to bat'} · {pl.runs} ({pl.balls})</small>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 function MatchCard({ m, onOpen }) {
   return (
     <article className="match-card">
@@ -614,6 +677,7 @@ function LiveTab({ match, balls, setBalls, goTab }) {
   const latest = balls[0];
   return (
     <div>
+      <PlayerHero match={match} />
       {latest && (
         <div className="latest-ball" aria-live="polite">
           <BallDot value={latest.is_wicket ? 'W' : String(latest.runs)} />
@@ -678,6 +742,7 @@ function Scorecard({ match }) {
   if (!innings.length) return <Empty>No scorecard yet.</Empty>;
   return (
     <section aria-label="Scorecard">
+      <Squads match={match} />
       <SummaryCard match={match} />
       {innings.map((inn) => (
         <div key={inn.number} className="innings">
