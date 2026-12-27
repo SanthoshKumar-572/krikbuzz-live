@@ -80,6 +80,10 @@ function Header({ user, setUser, presence, connected, goTab }) {
           <Logo />
           <span className="brand-text"><strong>Krikbuzz<em>Live</em></strong><small>Match centre</small></span>
         </a>
+        <form className="top-search" role="search" onSubmit={(e)=>{e.preventDefault();goTab('Matches');}}>
+          <span aria-hidden="true">⌕</span>
+          <input aria-label="Search matches, teams" placeholder="Search matches, teams..." />
+        </form>
         <nav className="main-nav" aria-label="Main">
           <button onClick={() => goTab('Live')}>Live</button>
           <button onClick={() => goTab('Scorecard')}>Scorecard</button>
@@ -148,6 +152,7 @@ function ScoreHeader({ match, presence, flash, user, showToast }) {
           <Icon name="bell" size={14} /> Wicket alerts {notify ? 'on' : 'off'}</button>
       </div>
 
+      <p className="centre-kicker"><span className="live-dot" /> Live Match Centre</p>
       <h1 className="match-title">{match.team_a} <span>vs</span> {match.team_b}</h1>
 
       <div className="team-rows" aria-live="polite">
@@ -237,10 +242,11 @@ function SimulateButton() {
 }
 
 const SIDE = [
-  ['Live', 'home', 'Home'], ['Matches', 'calendar', 'Matches'],
-  ['Predictions', 'target', 'Predictions'], ['Leaderboard', 'trophy', 'Leaderboard'],
-  ['Chat', 'chat', 'Chat'], ['Ask AI', 'spark', 'Ask AI'],
-  ['Profile', 'user', 'Profile'], ['Admin', 'shield', 'Admin'],
+  ['Live', 'home', 'Home'], ['Matches', 'live', 'Live Matches'],
+  ['Scorecard', 'calendar', 'Scorecard'], ['Commentary', 'commentary', 'Recent Matches'],
+  ['Leaderboard', 'trophy', 'Leaderboard'], ['Predictions', 'target', 'Predictions'],
+  ['Chat', 'chat', 'Fan Chat'], ['Ask AI', 'spark', 'Ask AI'],
+  ['Profile', 'user', 'Profile / Login'], ['Admin', 'shield', 'Admin'],
 ];
 function Sidebar({ view, goTab, user }) {
   return (
@@ -254,9 +260,10 @@ function Sidebar({ view, goTab, user }) {
           </button>
         ))}
       </nav>
-      <div className="side-note">
-        <b>Feel the Cricket</b>
-        <span>with Krikbuzz AI — live scores, predictions and grounded answers.</span>
+      <p className="side-heading">Fan Zone</p>
+      <div className="side-promo">
+        <b>Cricket<br/>Lives Here!</b>
+        <span>Stay Updated. Be a Part of the Action!</span>
       </div>
     </aside>
   );
@@ -268,7 +275,7 @@ function Hero({ match, goTab }) {
       <svg className="hero-stadium" viewBox="0 0 800 190" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
         <defs>
           <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#1b1040" /><stop offset=".55" stopColor="#2b1a6e" /><stop offset="1" stopColor="#0b3b5e" />
+            <stop offset="0" stopColor="#04140b" /><stop offset=".55" stopColor="#0a2e4a" /><stop offset="1" stopColor="#06351c" />
           </linearGradient>
           <radialGradient id="glow" cx=".5" cy=".5" r=".5">
             <stop offset="0" stopColor="#fff7cc" stopOpacity=".95" /><stop offset="1" stopColor="#fff7cc" stopOpacity="0" />
@@ -293,8 +300,8 @@ function Hero({ match, goTab }) {
         </g>
       </svg>
       <div className="hero-copy">
-        <span className="live-badge"><span className="live-dot" /> LIVE NOW</span>
-        <h2>Feel the Cricket with Krikbuzz AI!</h2>
+        <h2 className="hero-title">KRIKBUZZ <em>LIVE</em></h2>
+        <p className="hero-tag">Real-Time Cricket. Real Fan Experience.</p>
         <p>{match.team_a} vs {match.team_b} · {match.batting_team} {match.score} ({match.overs} ov) · {match.venue}</p>
         <div className="hero-cta">
           <button className="btn hero-btn" onClick={() => goTab('Predictions')}><Icon name="target" size={16} /> Predict &amp; win points</button>
@@ -521,12 +528,7 @@ export default function App() {
         <Sidebar view={tab} goTab={goTab} user={user} />
         <div className="main-col">
           <Hero match={match} goTab={goTab} />
-          <div className="sport-chips" aria-label="Sports">
-            <button className="sport-chip" onClick={() => goTab('Matches')}><Icon name="trophy" size={20} /><span>Football</span></button>
-            <button className="sport-chip active" onClick={() => goTab('Live')}><Icon name="bat" size={20} /><span>Cricket</span></button>
-            <button className="sport-chip" onClick={() => goTab('Predictions')}><Icon name="target" size={20} /><span>Predict</span></button>
-            <button className="sport-chip" onClick={() => goTab('Ask AI')}><Icon name="spark" size={20} /><span>Ask AI</span></button>
-          </div>
+          <LiveMatchesRow matches={matches} goTab={goTab} />
           <ScoreHeader match={match} presence={presence} flash={flash} user={user} showToast={showToast} />
           <nav className="tabs" role="tablist" aria-label="Match sections"
             onKeyDown={(e) => {
@@ -557,8 +559,15 @@ export default function App() {
             {tab === 'Profile' && <ProfileView user={user} setUser={setUser} board={board} goTab={goTab} />}
             {tab === 'Admin' && <AdminView user={user} match={match} matches={matches} board={board} chat={chat} presence={presence} />}
           </section>
+          <BottomRow match={match} balls={balls} board={board} goTab={goTab} />
         </div>
-        <aside className="side-col" aria-label="More matches and leaderboard">
+        <aside className="side-col" aria-label="Fan chat and ask the match">
+          <section className="rail-card rail-chat">
+            <ChatPanel chat={chat} setChat={setChat} user={user} presence={presence} />
+          </section>
+          <section className="rail-card rail-ask">
+            <AIChatPanel />
+          </section>
           <section className="rail-card">
             <h2 className="rail-title"><Icon name="live" size={16} /> Matches</h2>
             {matches.length
@@ -643,6 +652,76 @@ function Squads({ match }) {
   );
 }
 
+function LiveMatchesRow({ matches, goTab }) {
+  return (
+    <section className="live-row" aria-label="Live matches">
+      <div className="live-row-head">
+        <h2><span className="live-dot" /> Live Matches</h2>
+        <button className="view-all" onClick={() => goTab('Matches')}>View All →</button>
+      </div>
+      <div className="live-cards">
+        {matches.slice(0,3).map((m) => (
+          <article key={m.id} className={`live-card ${m.status}`}>
+            <div className="live-card-top">
+              <span className={`status-tag ${m.status}`}>{m.status === 'live' && <span className="live-dot" />}{m.status}</span>
+              <small>Demo T20</small>
+            </div>
+            <div className="live-vs">
+              <div><span className="flag-badge">{short(m.team_a)}</span><b>{short(m.team_a)}</b>
+                <strong>{m.batting_team === m.team_a ? m.score : '—'}</strong>
+                <small>{m.batting_team === m.team_a ? `${m.overs} Overs` : 'Yet to bat'}</small></div>
+              <span className="vs-ring">VS</span>
+              <div><span className="flag-badge alt">{short(m.team_b)}</span><b>{short(m.team_b)}</b>
+                <strong>{m.batting_team === m.team_b ? m.score : (m.result ? '' : '—')}</strong>
+                <small>{m.batting_team === m.team_b ? `${m.overs} Overs` : ''}</small></div>
+            </div>
+            <p className="live-card-foot">{m.result || (m.status === 'upcoming'
+              ? `Starts ${new Date(m.starts_at).toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`
+              : `${m.batting_team} batting · RR ${m.run_rate}`)}</p>
+            <button className="btn ghost small" onClick={() => goTab('Live')}>Open match centre</button>
+          </article>
+        ))}
+        {!matches.length && <Empty>No matches right now.</Empty>}
+      </div>
+    </section>
+  );
+}
+
+function BottomRow({ match, balls, board, goTab }) {
+  const target = match.next_prediction;
+  return (
+    <div className="bottom-row">
+      <section className="rail-card bottom-card" aria-label="Prediction zone">
+        <h2 className="rail-title"><Icon name="target" size={16} /> Prediction Zone</h2>
+        <p className="muted">{target ? `Predict next over runs (${target.over + 1})` : 'Predict next over runs'}</p>
+        <div className="picks bottom-picks">
+          {BUCKETS.map((b) => (
+            <button key={b} onClick={() => goTab('Predictions')} aria-label={`Predict ${b} runs`}><b>{b}</b></button>
+          ))}
+        </div>
+        <button className="btn wide" onClick={() => goTab('Predictions')}>Submit Prediction</button>
+      </section>
+      <section className="rail-card bottom-card" aria-label="Leaderboard">
+        <div className="live-row-head"><h2 className="rail-title"><Icon name="trophy" size={16} /> Leaderboard</h2>
+          <button className="view-all" onClick={() => goTab('Leaderboard')}>View All →</button></div>
+        <LeaderboardTable board={board.slice(0,3)} compact />
+      </section>
+      <section className="rail-card bottom-card" aria-label="Latest commentary">
+        <div className="live-row-head"><h2 className="rail-title"><Icon name="commentary" size={16} /> Latest Commentary</h2>
+          <button className="view-all" onClick={() => goTab('Commentary')}>View All →</button></div>
+        {balls.slice(0,3).map((b) => (
+          <p key={b.seq} className="mini-ball">
+            <BallDot value={b.is_wicket ? 'W' : String(b.runs)} />
+            <b>{b.over_number}.{b.ball_number}</b>
+            <span>{b.commentary || `${b.bowler} to ${b.batsman}`}</span>
+          </p>
+        ))}
+        {!balls.length && <p className="muted">Waiting for the first ball…</p>}
+      </section>
+    </div>
+  );
+}
+
 function MatchCard({ m, onOpen }) {
   return (
     <article className="match-card">
@@ -677,7 +756,6 @@ function LiveTab({ match, balls, setBalls, goTab }) {
   const latest = balls[0];
   return (
     <div>
-      <PlayerHero match={match} />
       {latest && (
         <div className="latest-ball" aria-live="polite">
           <BallDot value={latest.is_wicket ? 'W' : String(latest.runs)} />
