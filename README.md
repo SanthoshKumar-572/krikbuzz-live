@@ -194,10 +194,11 @@ game), `GET /api/my/ball-predictions`, `GET /api/matches/:id`,
 
 ## 🖼 Screenshots
 
-_No screenshots are committed in this repo yet — open the
-[live demo](https://krikbuzz-live-santhosh.onrender.com) to see the
-green/black dashboard, live match centre, Prediction Zone,
-Leaderboard, Fan Chat and Ask the Match._
+![Krikbuzz Live dashboard](docs/screenshots/dashboard.png)
+
+_Krikbuzz Live green/black dashboard — live match centre, Prediction
+Zone, Leaderboard, Fan Chat and Ask the Match. Try it on the
+[live demo](https://krikbuzz-live-santhosh.onrender.com)._
 
 ## 🎤 Walkthrough answers (short)
 
